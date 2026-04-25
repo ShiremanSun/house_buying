@@ -1,0 +1,195 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <title>自测 - 北京买房预期计算器</title>
+  <style>
+    body { font-family: -apple-system, "PingFang SC", sans-serif; max-width: 820px; margin: 30px auto; padding: 0 20px; color: #222; }
+    h1 { font-size: 18px; }
+    .case { border: 1px solid #e5e8ee; border-radius: 8px; padding: 12px 16px; margin-bottom: 10px; }
+    .case h3 { margin: 0 0 6px; font-size: 14px; }
+    ul { margin: 0; padding-left: 18px; font-size: 13px; line-height: 1.6; }
+    .pass { color: #1d9657; }
+    .fail { color: #e74c3c; }
+    .summary { padding: 10px 14px; border-radius: 8px; font-weight: 500; }
+    .summary.ok { background: #e7f6ee; color: #1d9657; }
+    .summary.bad { background: #fdecea; color: #e74c3c; }
+    code { background: #f5f7fa; padding: 1px 4px; border-radius: 3px; }
+  </style>
+</head>
+<body>
+  <h1>自测：calculator.js</h1>
+  <div id="overall" class="summary">运行中…</div>
+  <div id="results"></div>
+
+  <!-- 仅引入计算核心；UI 初始化在无 form DOM 时会安全降级（input 为 null）。 -->
+  <script src="./calculator.js"></script>
+  <script>
+    (function () {
+      const calc = window.__bjCalc;
+      const results = document.getElementById('results');
+      const overall = document.getElementById('overall');
+      let totalPass = 0, totalFail = 0;
+
+      function approx(a, b, tol = 0.005) {
+        if (b === 0) return Math.abs(a) < 1e-6;
+        return Math.abs(a - b) / Math.abs(b) <= tol;
+      }
+
+      function runCase(title, inputs, expectations) {
+        const caseDiv = document.createElement('div');
+        caseDiv.className = 'case';
+        caseDiv.innerHTML = '<h3>' + title + '</h3>';
+        const ul = document.createElement('ul');
+        caseDiv.appendChild(ul);
+
+        const r = calc.calculate(inputs);
+        expectations.forEach(function (exp) {
+          const li = document.createElement('li');
+          let ok = false;
+          let actualText = '';
+          try {
+            const actual = exp.get(r);
+            actualText = String(actual);
+            ok = exp.check(actual, r);
+          } catch (e) {
+            actualText = 'ERROR: ' + e.message;
+            ok = false;
+          }
+          li.className = ok ? 'pass' : 'fail';
+          li.innerHTML =
+            (ok ? '✅ PASS ' : '❌ FAIL ') +
+            '<code>' + exp.name + '</code> — ' +
+            exp.desc + ' (实际: <code>' + actualText + '</code>)';
+          ul.appendChild(li);
+          if (ok) totalPass++; else totalFail++;
+        });
+
+        results.appendChild(caseDiv);
+      }
+
+      // ========= 用例 a：首套典型 =========
+      runCase(
+        '用例 a：首套典型（500k 现金 / 30k 月薪 / 600 万房 / 35% 首付 / 30 年）',
+        {
+          cashSavings: 500000,
+          monthlySalaryPretax: 30000,
+          targetHousePrice: 6000000,
+          downPaymentRatio: 0.35,
+          loanYears: 30,
+          isFirstHome: true,
+          monthlyExpense: 8000,
+          useBeijingMaxFund: true,
+        },
+        [
+          { name: 'error', desc: '不应有 error', get: (r) => r.error, check: (v) => v === null },
+          { name: 'downPayment', desc: '首付 = 600 万 × 35% = 210 万', get: (r) => r.downPayment, check: (v) => approx(v, 2100000) },
+          { name: 'loanTotal', desc: '贷款 = 390 万', get: (r) => r.loanTotal, check: (v) => approx(v, 3900000) },
+          { name: 'fundLoan', desc: '公积金贷 = 120 万（封顶）', get: (r) => r.fundLoan, check: (v) => approx(v, 1200000) },
+          { name: 'commercialLoan', desc: '商贷 = 270 万', get: (r) => r.commercialLoan, check: (v) => approx(v, 2700000) },
+          { name: 'monthlyInstallment > 0', desc: '月供应 > 0', get: (r) => r.monthlyInstallment, check: (v) => v > 0 && isFinite(v) },
+          { name: 'monthsToDownPayment > 0', desc: '需要攒首付（不为 0）', get: (r) => r.monthsToDownPayment, check: (v) => v > 0 },
+          { name: 'savingsCurve 末点 ≥ downPayment', desc: '曲线最后一点至少达到首付', get: (r) => r.savingsCurve[r.savingsCurve.length - 1].amount, check: (v, r) => v >= r.downPayment },
+        ]
+      );
+
+      // ========= 用例 b：二套典型 =========
+      runCase(
+        '用例 b：二套典型（同 a，但 ratio=0.40 + 二套）',
+        {
+          cashSavings: 500000,
+          monthlySalaryPretax: 30000,
+          targetHousePrice: 6000000,
+          downPaymentRatio: 0.40,
+          loanYears: 30,
+          isFirstHome: false,
+          monthlyExpense: 8000,
+          useBeijingMaxFund: true,
+        },
+        [
+          { name: 'error', desc: '不应有 error', get: (r) => r.error, check: (v) => v === null },
+          { name: 'downPayment', desc: '首付 = 600 万 × 40% = 240 万', get: (r) => r.downPayment, check: (v) => approx(v, 2400000) },
+          { name: 'fundLoan', desc: '公积金贷 = 80 万（二套封顶）', get: (r) => r.fundLoan, check: (v) => approx(v, 800000) },
+          { name: 'commercialLoan', desc: '商贷 = 贷款总额 - 80 万 > 0', get: (r) => r.commercialLoan, check: (v) => v > 0 },
+          { name: 'commRate = 4.45%', desc: '二套商贷利率', get: (r) => r.commRate, check: (v) => approx(v, 0.0445, 1e-4) },
+          { name: 'fundRate = 3.325%', desc: '二套公积金利率', get: (r) => r.fundRate, check: (v) => approx(v, 0.03325, 1e-4) },
+        ]
+      );
+
+      // ========= 用例 c：现金已够首付 =========
+      runCase(
+        '用例 c：现金已够（cash=300 万 ≥ 首付 210 万）',
+        {
+          cashSavings: 3000000,
+          monthlySalaryPretax: 30000,
+          targetHousePrice: 6000000,
+          downPaymentRatio: 0.35,
+          loanYears: 30,
+          isFirstHome: true,
+          monthlyExpense: 8000,
+          useBeijingMaxFund: true,
+        },
+        [
+          { name: 'error', desc: '不应有 error', get: (r) => r.error, check: (v) => v === null },
+          { name: 'monthsToDownPayment === 0', desc: '立即可购房', get: (r) => r.monthsToDownPayment, check: (v) => v === 0 },
+          { name: 'savingsCurve.length === 1', desc: '曲线只有一个点', get: (r) => r.savingsCurve.length, check: (v) => v === 1 },
+        ]
+      );
+
+      // ========= 用例 d：首付比例低于 35% 应报错 =========
+      runCase(
+        '用例 d：首付比例 20% 低于首套 35% 应返回 error',
+        {
+          cashSavings: 500000,
+          monthlySalaryPretax: 30000,
+          targetHousePrice: 6000000,
+          downPaymentRatio: 0.20,
+          loanYears: 30,
+          isFirstHome: true,
+          monthlyExpense: 8000,
+          useBeijingMaxFund: true,
+        },
+        [
+          { name: 'error', desc: '应返回 error 字符串', get: (r) => r.error, check: (v) => typeof v === 'string' && v.length > 0 },
+        ]
+      );
+
+      // ========= 用例 e：月结余为负应报错 =========
+      runCase(
+        '用例 e：月支出 10 万 > 月薪 3 万，月结余负应报错',
+        {
+          cashSavings: 500000,
+          monthlySalaryPretax: 30000,
+          targetHousePrice: 6000000,
+          downPaymentRatio: 0.35,
+          loanYears: 30,
+          isFirstHome: true,
+          monthlyExpense: 100000,
+          useBeijingMaxFund: true,
+        },
+        [
+          { name: 'error', desc: '应返回月结余为负的 error', get: (r) => r.error, check: (v) => typeof v === 'string' && v.indexOf('月结余') >= 0 },
+        ]
+      );
+
+      // ========= 用例 f：等额本息基准（已知 principal / rate / years） =========
+      runCase(
+        '用例 f：monthlyPayment(100万, 4%, 30年) 应约为 4,774',
+        null,
+        [
+          { name: 'PMT', desc: 'Excel 基准 4,774.15 ± 0.5%', get: () => calc.monthlyPayment(1000000, 0.04, 30), check: (v) => approx(v, 4774.15, 0.005) },
+        ]
+      );
+
+      // 汇总
+      if (totalFail === 0) {
+        overall.className = 'summary ok';
+        overall.textContent = '全部 ' + totalPass + ' 项断言通过 ✅';
+      } else {
+        overall.className = 'summary bad';
+        overall.textContent = '通过 ' + totalPass + '，失败 ' + totalFail + ' ❌';
+      }
+    })();
+  </script>
+</body>
+</html>

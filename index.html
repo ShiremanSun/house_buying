@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>北京买房预期计算器</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <header class="page-header">
+    <h1>北京买房预期计算器</h1>
+    <p class="subtitle">输入你的存款、收入与目标房价，算一算多久能凑齐首付，总房款多少。</p>
+  </header>
+
+  <main class="app">
+    <!-- 左：表单 -->
+    <section class="form-pane" aria-labelledby="form-title">
+      <h2 id="form-title">输入参数</h2>
+
+      <div class="group">
+        <div class="group-title">核心信息（必填）</div>
+
+        <div class="field">
+          <label for="cashSavings">当前现金存款（含公积金账户余额，元）</label>
+          <input id="cashSavings" type="number" inputmode="decimal" min="0" step="1000" value="500000" />
+          <div class="err" data-err-for="cashSavings"></div>
+        </div>
+
+        <div class="field">
+          <label for="monthlySalaryPretax">月薪（税前，元）</label>
+          <input id="monthlySalaryPretax" type="number" inputmode="decimal" min="0" step="1000" value="30000" />
+          <div class="err" data-err-for="monthlySalaryPretax"></div>
+        </div>
+
+        <div class="field">
+          <label for="targetHousePrice">可接受的总房价（元）</label>
+          <input id="targetHousePrice" type="number" inputmode="decimal" min="0" step="10000" value="6000000" />
+          <div class="err" data-err-for="targetHousePrice"></div>
+        </div>
+
+        <div class="field">
+          <label for="downPaymentRatio">首付预算占比（%，北京首套最低 35%，二套最低 40%）</label>
+          <input id="downPaymentRatio" type="number" inputmode="decimal" min="1" max="100" step="1" value="35" />
+          <div class="err" data-err-for="downPaymentRatio"></div>
+        </div>
+      </div>
+
+      <div class="group">
+        <div class="group-title">补充信息（可选，用于更准确估算）</div>
+
+        <div class="field">
+          <label for="loanYears">贷款年限</label>
+          <select id="loanYears">
+            <option value="10">10 年</option>
+            <option value="15">15 年</option>
+            <option value="20">20 年</option>
+            <option value="25">25 年</option>
+            <option value="30" selected>30 年</option>
+          </select>
+          <div class="err" data-err-for="loanYears"></div>
+        </div>
+
+        <div class="field">
+          <label for="isFirstHome">首套 / 二套</label>
+          <select id="isFirstHome">
+            <option value="first" selected>首套</option>
+            <option value="second">二套</option>
+          </select>
+          <div class="err" data-err-for="isFirstHome"></div>
+        </div>
+
+        <div class="field">
+          <label for="monthlyExpense">月均必要支出（房租、生活费等，元）</label>
+          <input id="monthlyExpense" type="number" inputmode="decimal" min="0" step="500" value="8000" />
+          <div class="err" data-err-for="monthlyExpense"></div>
+        </div>
+
+        <div class="field field-check">
+          <label>
+            <input id="useBeijingMaxFund" type="checkbox" checked />
+            公积金按北京最高标准缴存（基数 31,884 / 24%）
+          </label>
+          <div class="err" data-err-for="useBeijingMaxFund"></div>
+        </div>
+      </div>
+
+      <button id="calcBtn" type="button">计算</button>
+    </section>
+
+    <!-- 右：结果 -->
+    <section class="result-pane" aria-labelledby="result-title">
+      <h2 id="result-title">计算结果</h2>
+      <div id="globalError" class="global-error" role="alert" hidden></div>
+      <div id="summary" class="summary">
+        <p class="placeholder">点击"计算"后，这里会显示首付、月供、总房款与预期购房时间。</p>
+      </div>
+
+      <div class="chart-wrap">
+        <h3>储蓄累积曲线</h3>
+        <canvas id="savingsChart" width="640" height="320" aria-label="储蓄曲线"></canvas>
+        <p class="chart-hint">蓝线：累计储蓄（含公积金）；红色虚线：首付目标。交点即为"攒够首付"时间。</p>
+      </div>
+    </section>
+  </main>
+
+  <footer class="disclaimer">
+    本计算器仅供参考，实际利率、额度、政策以银行与北京住房公积金管理中心为准。
+    公积金、社保、个税计算为简化模型，与实际工资单可能存在差异。
+  </footer>
+
+  <script src="./calculator.js"></script>
+</body>
+</html>
